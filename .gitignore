@@ -3,5 +3,7 @@
 /.env
 /.phpunit.cache/
 /.phpstan-cache/
+/.phpdoc/
+/phpDocumentor.phar
 /.DS_Store
 Thumbs.db

@@ -4,15 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
-
 /** Ressort les trajets nécessaires à l'application. */
-final class TripRepository
+final class TripRepository extends AbstractRepository
 {
-    public function __construct(private readonly PDO $pdo)
-    {
-    }
-
     /**
      * @return list<array{
      *     date_depart: string,
@@ -24,7 +18,7 @@ final class TripRepository
      */
     public function findUpcomingWithAvailableSeats(): array
     {
-        $statement = $this->pdo->query(
+        $statement = $this->run(
             'SELECT
                 trajet.date_depart,
                 trajet.date_arrivee,
@@ -62,7 +56,7 @@ final class TripRepository
      */
     public function findUpcomingWithDetails(): array
     {
-        $statement = $this->pdo->query(
+        $statement = $this->run(
             'SELECT
                 trajet.id_trajet,
                 trajet.id_auteur,
@@ -101,23 +95,23 @@ final class TripRepository
         int $seatsTotal,
         int $seatsAvailable
     ): int {
-        $statement = $this->pdo->prepare(
+        $statement = $this->run(
             'INSERT INTO trajet
                 (date_depart, date_arrivee, places_total, places_disponibles,
                  id_auteur, id_agence_depart, id_agence_arrivee)
              VALUES
                 (:date_depart, :date_arrivee, :places_total, :places_disponibles,
-                 :id_auteur, :id_agence_depart, :id_agence_arrivee)'
+                 :id_auteur, :id_agence_depart, :id_agence_arrivee)',
+            [
+                'date_depart' => $departure,
+                'date_arrivee' => $arrival,
+                'places_total' => $seatsTotal,
+                'places_disponibles' => $seatsAvailable,
+                'id_auteur' => $authorId,
+                'id_agence_depart' => $departureAgencyId,
+                'id_agence_arrivee' => $arrivalAgencyId,
+            ]
         );
-        $statement->execute([
-            'date_depart' => $departure,
-            'date_arrivee' => $arrival,
-            'places_total' => $seatsTotal,
-            'places_disponibles' => $seatsAvailable,
-            'id_auteur' => $authorId,
-            'id_agence_depart' => $departureAgencyId,
-            'id_agence_arrivee' => $arrivalAgencyId,
-        ]);
 
         return (int) $this->pdo->lastInsertId();
     }
@@ -126,14 +120,14 @@ final class TripRepository
      */
     public function findById(int $id): ?array
     {
-        $statement = $this->pdo->prepare(
+        $statement = $this->run(
             'SELECT id_trajet, id_auteur, id_agence_depart, id_agence_arrivee,
                     date_depart, date_arrivee, places_total, places_disponibles
              FROM trajet
              WHERE id_trajet = :id
-             LIMIT 1'
+             LIMIT 1',
+            ['id' => $id]
         );
-        $statement->execute(['id' => $id]);
         $row = $statement->fetch();
 
         return $row === false ? null : $row;
@@ -150,7 +144,7 @@ final class TripRepository
         int $seatsTotal,
         int $seatsAvailable
     ): void {
-        $statement = $this->pdo->prepare(
+        $statement = $this->run(
             'UPDATE trajet
              SET date_depart = :date_depart,
                  date_arrivee = :date_arrivee,
@@ -159,27 +153,27 @@ final class TripRepository
                  id_agence_depart = :id_agence_depart,
                  id_agence_arrivee = :id_agence_arrivee
              WHERE id_trajet = :id_trajet
-               AND id_auteur = :id_auteur'
+               AND id_auteur = :id_auteur',
+            [
+                'date_depart' => $departure,
+                'date_arrivee' => $arrival,
+                'places_total' => $seatsTotal,
+                'places_disponibles' => $seatsAvailable,
+                'id_agence_depart' => $departureAgencyId,
+                'id_agence_arrivee' => $arrivalAgencyId,
+                'id_trajet' => $tripId,
+                'id_auteur' => $authorId,
+            ]
         );
-        $statement->execute([
-            'date_depart' => $departure,
-            'date_arrivee' => $arrival,
-            'places_total' => $seatsTotal,
-            'places_disponibles' => $seatsAvailable,
-            'id_agence_depart' => $departureAgencyId,
-            'id_agence_arrivee' => $arrivalAgencyId,
-            'id_trajet' => $tripId,
-            'id_auteur' => $authorId,
-        ]);
     }
 
     /** Supprime un trajet, uniquement s'il appartient à l'auteur ; retourne true si une ligne a été supprimée. */
     public function delete(int $tripId, int $authorId): bool
     {
-        $statement = $this->pdo->prepare(
-            'DELETE FROM trajet WHERE id_trajet = :id_trajet AND id_auteur = :id_auteur'
+        $statement = $this->run(
+            'DELETE FROM trajet WHERE id_trajet = :id_trajet AND id_auteur = :id_auteur',
+            ['id_trajet' => $tripId, 'id_auteur' => $authorId]
         );
-        $statement->execute(['id_trajet' => $tripId, 'id_auteur' => $authorId]);
 
         return $statement->rowCount() > 0;
     }
@@ -191,7 +185,7 @@ final class TripRepository
      */
     public function findAllForAdmin(): array
     {
-        $statement = $this->pdo->query(
+        $statement = $this->run(
             'SELECT trajet.id_trajet, trajet.date_depart, trajet.date_arrivee,
                     trajet.places_total, trajet.places_disponibles,
                     agence_depart.nom AS agence_depart, agence_arrivee.nom AS agence_arrivee,
@@ -209,8 +203,7 @@ final class TripRepository
     /** Supprime un trajet sans condition d'auteur (réservé à l'administrateur). */
     public function deleteAsAdmin(int $tripId): bool
     {
-        $statement = $this->pdo->prepare('DELETE FROM trajet WHERE id_trajet = :id_trajet');
-        $statement->execute(['id_trajet' => $tripId]);
+        $statement = $this->run('DELETE FROM trajet WHERE id_trajet = :id_trajet', ['id_trajet' => $tripId]);
 
         return $statement->rowCount() > 0;
     }

@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
 
 /** Lecture des utilisateurs (lecture seule : les employés ne sont pas gérés par l'application). */
-class UserRepository
+class UserRepository extends AbstractRepository
 {
-    public function __construct(private readonly PDO $pdo)
-    {
-    }
-
     /**
      * Retourne les éléments nécessaires à la vérification du mot de passe.
      *
@@ -20,13 +15,13 @@ class UserRepository
      */
     public function findCredentialsByEmail(string $email): ?array
     {
-        $statement = $this->pdo->prepare(
+        $statement = $this->run(
             'SELECT id_utilisateur, mot_de_passe_hash
              FROM utilisateur
              WHERE email = :email
-             LIMIT 1'
+             LIMIT 1',
+            ['email' => $email]
         );
-        $statement->execute(['email' => $email]);
         $row = $statement->fetch();
 
         return $row === false ? null : $row;
@@ -39,7 +34,7 @@ class UserRepository
      */
     public function findAll(): array
     {
-        $statement = $this->pdo->query(
+        $statement = $this->run(
             'SELECT id_utilisateur, nom, prenom, email, telephone, role
              FROM utilisateur
              ORDER BY nom ASC, prenom ASC'
@@ -55,13 +50,13 @@ class UserRepository
      */
     public function findById(int $id): ?array
     {
-        $statement = $this->pdo->prepare(
+        $statement = $this->run(
             'SELECT id_utilisateur, nom, prenom, email, telephone, role
              FROM utilisateur
              WHERE id_utilisateur = :id
-             LIMIT 1'
+             LIMIT 1',
+            ['id' => $id]
         );
-        $statement->execute(['id' => $id]);
         $row = $statement->fetch();
 
         return $row === false ? null : $row;

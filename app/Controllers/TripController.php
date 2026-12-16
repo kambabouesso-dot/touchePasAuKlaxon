@@ -13,7 +13,7 @@ use App\Services\TripValidator;
 use DateTimeImmutable;
 
 /** Gère la création, la modification et la suppression de trajets par leur auteur. */
-final class TripController
+final class TripController extends AbstractController
 {
     private const FIELDS = [
         'agence_depart', 'agence_arrivee', 'date_depart', 'date_arrivee',
@@ -21,18 +21,19 @@ final class TripController
     ];
 
     public function __construct(
-        private readonly AuthService $auth,
-        private readonly Session $session,
+        AuthService $auth,
+        Session $session,
         private readonly TripRepository $trips,
         private readonly AgencyRepository $agencies,
         private readonly TripValidator $validator
     ) {
+        parent::__construct($auth, $session);
     }
 
     /** Affiche le formulaire de création. */
     public function create(): void
     {
-        if ($this->auth->currentUser() === null) {
+        if ($this->currentUser() === null) {
             $this->redirect('/connexion');
             return;
         }
@@ -43,7 +44,7 @@ final class TripController
     /** Valide et enregistre un nouveau trajet. */
     public function store(): void
     {
-        $user = $this->auth->currentUser();
+        $user = $this->currentUser();
 
         if ($user === null) {
             $this->redirect('/connexion');
@@ -76,13 +77,14 @@ final class TripController
             (int) $input['places_disponibles']
         );
 
+        $this->flashSuccess('Votre trajet a été créé.');
         $this->redirect('/');
     }
 
     /** Affiche le formulaire de modification d'un trajet dont l'utilisateur est l'auteur. */
     public function edit(): void
     {
-        $user = $this->auth->currentUser();
+        $user = $this->currentUser();
 
         if ($user === null) {
             $this->redirect('/connexion');
@@ -108,7 +110,7 @@ final class TripController
     /** Valide et enregistre les modifications d'un trajet. */
     public function update(): void
     {
-        $user = $this->auth->currentUser();
+        $user = $this->currentUser();
 
         if ($user === null) {
             $this->redirect('/connexion');
@@ -149,13 +151,14 @@ final class TripController
             (int) $input['places_disponibles']
         );
 
+        $this->flashSuccess('Votre trajet a été modifié.');
         $this->redirect('/');
     }
 
     /** Supprime un trajet dont l'utilisateur est l'auteur. */
     public function destroy(): void
     {
-        $user = $this->auth->currentUser();
+        $user = $this->currentUser();
 
         if ($user === null) {
             $this->redirect('/connexion');
@@ -175,6 +178,7 @@ final class TripController
         }
 
         $this->trips->delete((int) $trip['id_trajet'], $user['id_utilisateur']);
+        $this->flashSuccess('Votre trajet a été supprimé.');
         $this->redirect('/');
     }
 
@@ -262,10 +266,5 @@ final class TripController
     private function toInputDate(string $sqlValue): string
     {
         return (new DateTimeImmutable($sqlValue))->format('Y-m-d\TH:i');
-    }
-
-    private function redirect(string $path): void
-    {
-        header('Location: ' . $path);
     }
 }

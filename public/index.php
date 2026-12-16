@@ -31,8 +31,8 @@ View::share('csrfToken', $session->csrfToken());
 $trips = new TripRepository($pdo);
 
 $router = new Router();
-$router->get('/', static function () use ($trips, $auth): void {
-    (new HomeController($trips, $auth))->index();
+$router->get('/', static function () use ($trips, $auth, $session): void {
+    (new HomeController($trips, $auth, $session))->index();
 });
 
 $authController = new AuthController($auth, $session);

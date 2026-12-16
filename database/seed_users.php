@@ -13,12 +13,12 @@ function requiredEnvironmentValue(string $name): string
     return $value;
 }
 
-$usersFile = $argv[1] ?? '';
+$usersFile = $argv[1] ?? __DIR__ . '/users.example.csv';
 
-if ($usersFile === '' || !is_file($usersFile)) {
+if (!is_file($usersFile)) {
     fwrite(
         STDERR,
-        "Usage : php seed_users.php <chemin-vers-users.txt>\n"
+        "Usage : php seed_users.php [chemin-vers-fichier-employes.csv]\n"
     );
     exit(1);
 }
@@ -40,6 +40,10 @@ foreach ($lines as $index => $line) {
     }
 
     $fields = array_map(static fn (string $field): string => trim($field), $fields);
+
+    if ($index === 0 && array_map('mb_strtolower', $fields) === ['nom', 'prenom', 'telephone', 'email']) {
+        continue;
+    }
 
     if (count($fields) !== 4) {
         throw new RuntimeException(sprintf(
@@ -155,6 +159,84 @@ try {
         'role' => 'admin',
     ]);
 
+    $findUserId = $pdo->prepare('SELECT id_utilisateur FROM utilisateur WHERE email = :email LIMIT 1');
+    $findAgencyId = $pdo->prepare('SELECT id_agence FROM agence WHERE nom = :nom LIMIT 1');
+    $demoUserIds = [];
+
+    foreach (array_slice($users, 0, 2) as $user) {
+        $findUserId->execute(['email' => $user['email']]);
+        $userId = $findUserId->fetchColumn();
+
+        if ($userId === false) {
+            throw new RuntimeException('Impossible de retrouver un utilisateur de démonstration.');
+        }
+
+        $demoUserIds[] = (int) $userId;
+    }
+
+    $demoAgencyIds = [];
+
+    foreach (['Paris', 'Lyon', 'Nantes', 'Rennes', 'Bordeaux', 'Lille'] as $agencyName) {
+        $findAgencyId->execute(['nom' => $agencyName]);
+        $agencyId = $findAgencyId->fetchColumn();
+
+        if ($agencyId === false) {
+            throw new RuntimeException(sprintf('L’agence de démonstration "%s" est introuvable.', $agencyName));
+        }
+
+        $demoAgencyIds[$agencyName] = (int) $agencyId;
+    }
+
+    $insertTrip = $pdo->prepare(
+        'INSERT INTO trajet
+            (date_depart, date_arrivee, places_total, places_disponibles,
+             id_auteur, id_agence_depart, id_agence_arrivee)
+         VALUES
+            (:date_depart, :date_arrivee, :places_total, :places_disponibles,
+             :id_auteur, :id_agence_depart, :id_agence_arrivee)'
+    );
+    $demoTrips = [
+        [
+            '+2 days',
+            '+2 days 2 hours',
+            4,
+            2,
+            $demoUserIds[0],
+            $demoAgencyIds['Paris'],
+            $demoAgencyIds['Lyon'],
+        ],
+        [
+            '+4 days',
+            '+4 days 3 hours',
+            4,
+            0,
+            $demoUserIds[1],
+            $demoAgencyIds['Nantes'],
+            $demoAgencyIds['Rennes'],
+        ],
+        [
+            '-2 days',
+            '-2 days +2 hours',
+            3,
+            1,
+            $demoUserIds[0],
+            $demoAgencyIds['Bordeaux'],
+            $demoAgencyIds['Lille'],
+        ],
+    ];
+
+    foreach ($demoTrips as [$departureOffset, $arrivalOffset, $total, $available, $authorId, $departureId, $arrivalId]) {
+        $insertTrip->execute([
+            'date_depart' => (new DateTimeImmutable($departureOffset))->format('Y-m-d H:i:s'),
+            'date_arrivee' => (new DateTimeImmutable($arrivalOffset))->format('Y-m-d H:i:s'),
+            'places_total' => $total,
+            'places_disponibles' => $available,
+            'id_auteur' => $authorId,
+            'id_agence_depart' => $departureId,
+            'id_agence_arrivee' => $arrivalId,
+        ]);
+    }
+
     $pdo->commit();
 } finally {
     if ($pdo->inTransaction()) {
@@ -162,5 +244,5 @@ try {
     }
 }
 
-printf("%d employés et 1 administrateur ont été insérés.\n", count($users));
+printf("%d employés, 1 administrateur et %d trajets de démonstration ont été insérés.\n", count($users), count($demoTrips));
 fwrite(STDOUT, "Le mot de passe temporaire commun n’a pas été affiché ni enregistré en clair.\n");

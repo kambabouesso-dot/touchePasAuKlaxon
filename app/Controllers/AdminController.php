@@ -12,23 +12,24 @@ use App\Models\UserRepository;
 use App\Services\AuthService;
 
 /** Espace d'administration : utilisateurs, agences et trajets. */
-final class AdminController
+final class AdminController extends AbstractController
 {
     private const AGENCY_NAME_MAX_LENGTH = 100;
 
     public function __construct(
-        private readonly AuthService $auth,
-        private readonly Session $session,
+        AuthService $auth,
+        Session $session,
         private readonly UserRepository $users,
         private readonly AgencyRepository $agencies,
         private readonly TripRepository $trips
     ) {
+        parent::__construct($auth, $session);
     }
 
     /** Tableau de bord : accès aux fonctionnalités d'administration. */
     public function dashboard(): void
     {
-        if (!$this->guard()) {
+        if (!$this->requireAdministrator()) {
             return;
         }
 
@@ -38,7 +39,7 @@ final class AdminController
     /** Liste des utilisateurs. */
     public function users(): void
     {
-        if (!$this->guard()) {
+        if (!$this->requireAdministrator()) {
             return;
         }
 
@@ -51,7 +52,7 @@ final class AdminController
     /** Liste des agences avec formulaire d'ajout. */
     public function agencies(): void
     {
-        if (!$this->guard()) {
+        if (!$this->requireAdministrator()) {
             return;
         }
 
@@ -61,7 +62,7 @@ final class AdminController
     /** Crée une agence. */
     public function createAgency(): void
     {
-        if (!$this->guard() || !$this->checkCsrf()) {
+        if (!$this->requireAdministrator() || !$this->checkCsrf()) {
             return;
         }
 
@@ -78,14 +79,14 @@ final class AdminController
             return;
         }
 
-        $this->flash('Agence créée.');
+        $this->flashSuccess('Agence créée.');
         $this->redirect('/admin/agences');
     }
 
     /** Affiche le formulaire de renommage d'une agence. */
     public function editAgency(): void
     {
-        if (!$this->guard()) {
+        if (!$this->requireAdministrator()) {
             return;
         }
 
@@ -106,7 +107,7 @@ final class AdminController
     /** Renomme une agence. */
     public function updateAgency(): void
     {
-        if (!$this->guard() || !$this->checkCsrf()) {
+        if (!$this->requireAdministrator() || !$this->checkCsrf()) {
             return;
         }
 
@@ -134,14 +135,14 @@ final class AdminController
             return;
         }
 
-        $this->flash('Agence modifiée.');
+        $this->flashSuccess('Agence modifiée.');
         $this->redirect('/admin/agences');
     }
 
     /** Supprime une agence si aucun trajet ne l'utilise. */
     public function deleteAgency(): void
     {
-        if (!$this->guard() || !$this->checkCsrf()) {
+        if (!$this->requireAdministrator() || !$this->checkCsrf()) {
             return;
         }
 
@@ -151,7 +152,7 @@ final class AdminController
             return;
         }
 
-        $this->flash(
+        $this->flashSuccess(
             $this->agencies->delete((int) $agency['id_agence'])
                 ? 'Agence supprimée.'
                 : 'Suppression impossible : des trajets utilisent cette agence.'
@@ -162,21 +163,21 @@ final class AdminController
     /** Liste de tous les trajets. */
     public function trips(): void
     {
-        if (!$this->guard()) {
+        if (!$this->requireAdministrator()) {
             return;
         }
 
         View::render('admin/trips', [
             'pageTitle' => 'Trajets',
             'trips' => $this->trips->findAllForAdmin(),
-            'flash' => $this->takeFlash(),
+            'flash' => $this->consumeFlash(),
         ]);
     }
 
     /** Supprime n'importe quel trajet. */
     public function deleteTrip(): void
     {
-        if (!$this->guard() || !$this->checkCsrf()) {
+        if (!$this->requireAdministrator() || !$this->checkCsrf()) {
             return;
         }
 
@@ -189,27 +190,8 @@ final class AdminController
             return;
         }
 
-        $this->flash('Trajet supprimé.');
+        $this->flashSuccess('Trajet supprimé.');
         $this->redirect('/admin/trajets');
-    }
-
-    /** Vérifie que l'utilisateur est un administrateur connecté ; sinon répond 302 ou 403. */
-    private function guard(): bool
-    {
-        $user = $this->auth->currentUser();
-
-        if ($user === null) {
-            $this->redirect('/connexion');
-            return false;
-        }
-
-        if ($user['role'] !== 'admin') {
-            http_response_code(403);
-            echo 'Accès réservé aux administrateurs.';
-            return false;
-        }
-
-        return true;
     }
 
     private function checkCsrf(): bool
@@ -265,25 +247,7 @@ final class AdminController
             'agencies' => $this->agencies->findAll(),
             'name' => $name,
             'error' => $error,
-            'flash' => $this->takeFlash(),
+            'flash' => $this->consumeFlash(),
         ]);
-    }
-
-    private function flash(string $message): void
-    {
-        $this->session->set('flash', $message);
-    }
-
-    private function takeFlash(): ?string
-    {
-        $message = $this->session->get('flash');
-        $this->session->remove('flash');
-
-        return is_string($message) ? $message : null;
-    }
-
-    private function redirect(string $path): void
-    {
-        header('Location: ' . $path);
     }
 }

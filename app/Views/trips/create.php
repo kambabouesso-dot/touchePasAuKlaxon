@@ -22,7 +22,7 @@ $invalid = static fn (string $field): string => isset($errors[$field]) ? ' is-in
             <div class="alert alert-danger" role="alert"><?= $e($errors['form']) ?></div>
         <?php endif; ?>
 
-        <form method="post" action="<?= $e($formAction) ?>" novalidate>
+        <form method="post" action="<?= $e($formAction) ?>" id="trip-form" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
             <?php if ($tripId !== null): ?>
                 <input type="hidden" name="id" value="<?= $tripId ?>">
@@ -86,8 +86,14 @@ $invalid = static fn (string $field): string => isset($errors[$field]) ? ' is-in
                         <div class="col-md-6">
                             <label class="form-label" for="<?= $field ?>"><?= $e($label) ?></label>
                             <input class="form-control<?= $invalid($field) ?>" type="number" min="0" id="<?= $field ?>"
-                                   name="<?= $field ?>" value="<?= $e($old[$field] ?? '') ?>" required>
-                            <?php if (isset($errors[$field])): ?>
+                                   name="<?= $field ?>" value="<?= $e($old[$field] ?? '') ?>" required
+                                   <?php if ($field === 'places_disponibles'): ?>
+                                       aria-describedby="places-disponibles-error"
+                                       <?= isset($errors[$field]) ? 'aria-invalid="true"' : '' ?>
+                                   <?php endif; ?>>
+                            <?php if ($field === 'places_disponibles'): ?>
+                                <div class="invalid-feedback" id="places-disponibles-error" aria-live="polite"><?= $e($errors[$field] ?? '') ?></div>
+                            <?php elseif (isset($errors[$field])): ?>
                                 <div class="invalid-feedback"><?= $e($errors[$field]) ?></div>
                             <?php endif; ?>
                         </div>
@@ -100,3 +106,4 @@ $invalid = static fn (string $field): string => isset($errors[$field]) ? ' is-in
         </form>
     </div>
 </section>
+<script src="/assets/trip-validation.js" defer></script>

@@ -4,22 +4,17 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
 use PDOException;
 
 /** Lecture de la liste des agences. */
-class AgencyRepository
+final class AgencyRepository extends AbstractRepository
 {
-    public function __construct(private readonly PDO $pdo)
-    {
-    }
-
     /**
      * @return list<array{id_agence: int|string, nom: string}>
      */
     public function findAll(): array
     {
-        $statement = $this->pdo->query('SELECT id_agence, nom FROM agence ORDER BY nom ASC');
+        $statement = $this->run('SELECT id_agence, nom FROM agence ORDER BY nom ASC');
 
         return $statement->fetchAll();
     }
@@ -29,8 +24,10 @@ class AgencyRepository
      */
     public function findById(int $id): ?array
     {
-        $statement = $this->pdo->prepare('SELECT id_agence, nom FROM agence WHERE id_agence = :id LIMIT 1');
-        $statement->execute(['id' => $id]);
+        $statement = $this->run(
+            'SELECT id_agence, nom FROM agence WHERE id_agence = :id LIMIT 1',
+            ['id' => $id]
+        );
         $row = $statement->fetch();
 
         return $row === false ? null : $row;
@@ -40,7 +37,7 @@ class AgencyRepository
     public function create(string $name): bool
     {
         try {
-            $this->pdo->prepare('INSERT INTO agence (nom) VALUES (:nom)')->execute(['nom' => $name]);
+            $this->run('INSERT INTO agence (nom) VALUES (:nom)', ['nom' => $name]);
         } catch (PDOException $exception) {
             return $this->rethrowUnlessConstraint($exception);
         }
@@ -52,8 +49,7 @@ class AgencyRepository
     public function rename(int $id, string $name): bool
     {
         try {
-            $this->pdo->prepare('UPDATE agence SET nom = :nom WHERE id_agence = :id')
-                ->execute(['nom' => $name, 'id' => $id]);
+            $this->run('UPDATE agence SET nom = :nom WHERE id_agence = :id', ['nom' => $name, 'id' => $id]);
         } catch (PDOException $exception) {
             return $this->rethrowUnlessConstraint($exception);
         }
@@ -65,7 +61,7 @@ class AgencyRepository
     public function delete(int $id): bool
     {
         try {
-            $this->pdo->prepare('DELETE FROM agence WHERE id_agence = :id')->execute(['id' => $id]);
+            $this->run('DELETE FROM agence WHERE id_agence = :id', ['id' => $id]);
         } catch (PDOException $exception) {
             return $this->rethrowUnlessConstraint($exception);
         }

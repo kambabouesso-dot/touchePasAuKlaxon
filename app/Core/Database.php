@@ -10,9 +10,19 @@ use RuntimeException;
 /** Crée les connexions PDO à la base MySQL configurée dans l'environnement. */
 final class Database
 {
-    /** Ouvre une connexion configurée pour UTF-8 et les exceptions PDO. */
+    private static ?PDO $connection = null;
+
+    private function __construct()
+    {
+    }
+
+    /** Retourne la connexion singleton, en la créant avec les options PDO requises si nécessaire. */
     public static function connect(): PDO
     {
+        if (self::$connection !== null) {
+            return self::$connection;
+        }
+
         $username = getenv('DB_USER');
         if ($username === false || $username === '') {
             throw new RuntimeException('La variable DB_USER doit être définie.');
@@ -44,10 +54,12 @@ final class Database
             $database
         );
 
-        return new PDO($dsn, $username, $password, [
+        self::$connection = new PDO($dsn, $username, $password, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+
+        return self::$connection;
     }
 }

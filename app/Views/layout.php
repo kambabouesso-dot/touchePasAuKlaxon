@@ -23,7 +23,7 @@ $currentUser = $currentUser ?? null;
             <div class="container">
                 <a class="navbar-brand fw-semibold" href="<?= $currentUser !== null && $currentUser['role'] === 'admin' ? '/admin' : '/' ?>">Touche pas au klaxon</a>
 
-                <div class="d-flex align-items-center gap-3">
+                <div class="d-flex flex-wrap align-items-center gap-2 gap-lg-3">
                     <?php if ($currentUser === null): ?>
                         <a class="btn btn-light" href="/connexion">Connexion</a>
                     <?php else: ?>

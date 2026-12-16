@@ -24,6 +24,7 @@
     },
     "scripts": {
         "analyse": "phpstan analyse",
-        "test": "phpunit"
+        "test": "phpunit",
+        "docs": "php tools/generate-docs.php"
     }
 }

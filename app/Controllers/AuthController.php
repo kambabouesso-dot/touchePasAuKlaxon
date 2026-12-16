@@ -9,19 +9,20 @@ use App\Core\View;
 use App\Services\AuthService;
 
 /** Affichage du formulaire de connexion et traitement de la connexion et la déconnexion. */
-final class AuthController
+final class AuthController extends AbstractController
 {
-    public function __construct(
-        private readonly AuthService $auth,
-        private readonly Session $session
-    ) {
+    public function __construct(AuthService $auth, Session $session)
+    {
+        parent::__construct($auth, $session);
     }
 
     /** Affichage du formulaire de connexion. */
     public function showLogin(): void
     {
-        if ($this->auth->currentUser() !== null) {
-            $this->redirect('/');
+        $user = $this->currentUser();
+
+        if ($user !== null) {
+            $this->redirect($user['role'] === 'admin' ? '/admin' : '/');
             return;
         }
 
@@ -54,7 +55,7 @@ final class AuthController
             return;
         }
 
-        $user = $this->auth->currentUser();
+        $user = $this->currentUser();
         $this->redirect($user !== null && $user['role'] === 'admin' ? '/admin' : '/');
     }
 
@@ -73,10 +74,5 @@ final class AuthController
         $value = $_POST[$key] ?? '';
 
         return is_string($value) ? $value : '';
-    }
-
-    private function redirect(string $path): void
-    {
-        header('Location: ' . $path);
     }
 }

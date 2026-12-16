@@ -17,11 +17,16 @@
  * }> $trips
  * @var array{id_utilisateur: int}|null $currentUser
  * @var string $csrfToken
+ * @var string|null $flash
  */
 $e = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $formatDate = static fn (string $value): string => (new DateTimeImmutable($value))->format('d/m/Y à H:i');
 ?>
 <section aria-labelledby="page-heading">
+    <?php if ($flash !== null): ?>
+        <div class="alert alert-success" role="status"><?= $e($flash) ?></div>
+    <?php endif; ?>
+
     <div class="mb-4">
         <h1 class="h2 mb-2" id="page-heading">Trajets disponibles</h1>
         <p class="text-body-secondary mb-0">Retrouvez les prochains trajets entre les agences.</p>
